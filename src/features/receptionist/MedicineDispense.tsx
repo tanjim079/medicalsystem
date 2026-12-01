@@ -8,6 +8,7 @@ import type { Prescription } from "../../store/usePrescriptionStore";
 import { Pill, CheckCircle, Clock, Receipt } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import PatientIdLabel from "./PatientIdLabel";
+import DispenseDialog from "./DispenseDialog";
 
 interface PatientInfo {
   id: number | string;
@@ -18,7 +19,6 @@ interface PatientInfo {
 
 export default function MedicineDispense() {
   const prescriptions = usePrescriptionStore((s) => s.prescriptions);
-  const updateStatus = usePrescriptionStore((s) => s.updatePrescriptionStatus);
   const fetchPrescriptions = usePrescriptionStore((s) => s.fetchPrescriptions);
   const navigate = useNavigate();
 
@@ -38,6 +38,8 @@ export default function MedicineDispense() {
   const activePrescription = selectedPrescription || (currentList.length > 0 ? currentList[0] : null);
 
   const [patient, setPatient] = useState<PatientInfo | null>(null);
+  const [dispensing, setDispensing] = useState<Prescription | null>(null);
+  const [notice, setNotice] = useState<{ kind: "success" | "warning"; text: string } | null>(null);
   const [loadingPatient, setLoadingPatient] = useState(false);
 
   useEffect(() => {
@@ -98,10 +100,18 @@ export default function MedicineDispense() {
     return () => { active = false; };
   }, [activePrescription?.id, activePrescription?.patientId, activePrescription?.patientName]);
 
-  const handleDispense = async () => {
+  const handleDispense = () => {
     if (!activePrescription) return;
-    await updateStatus(activePrescription.id, "dispensed");
-    alert("Medicines marked as dispensed successfully!");
+    setNotice(null);
+    setDispensing(activePrescription);
+  };
+
+  const handleDispensed = (warning?: string) => {
+    const name = dispensing?.patientName || "patient";
+    setDispensing(null);
+    setNotice(warning
+      ? { kind: "warning", text: `Dispensed for ${name}. ${warning}` }
+      : { kind: "success", text: `Dispensed for ${name}. Medicine stock has been updated.` });
     setSelectedPrescription(null);
     setPatient(null);
   };
@@ -112,6 +122,14 @@ export default function MedicineDispense() {
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Pharmacy & Dispensing</h1>
           <p className="text-gray-600">Manage and issue prescribed medicines</p>
+          {notice && (
+            <div className={`mt-3 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
+              notice.kind === "success" ? "bg-green-50 border-green-200 text-green-800" : "bg-amber-50 border-amber-200 text-amber-800"
+            }`}>
+              <span>{notice.text}</span>
+              <button onClick={() => setNotice(null)} className="font-semibold opacity-70 hover:opacity-100" aria-label="Dismiss">×</button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -262,6 +280,14 @@ export default function MedicineDispense() {
                                                         <span className="font-semibold px-2 py-0.5 bg-blue-50 border border-blue-100 rounded text-blue-900">{m.dosage}</span>
                                                         <span className="mx-2 text-gray-400"></span>
                                                         <span className="text-gray-600 font-medium">{m.days} days</span>
+                                                        {(() => {
+                                                            const given = activePrescription.dispensed?.items?.find((d) => d.line === i);
+                                                            return given ? (
+                                                                <span className="ml-3 px-2 py-0.5 rounded bg-green-50 border border-green-200 text-green-800 font-semibold">
+                                                                    Given: {given.quantity}
+                                                                </span>
+                                                            ) : null;
+                                                        })()}
                                                     </div>
                                                 </div>
                                             </div>
@@ -363,6 +389,9 @@ export default function MedicineDispense() {
           </Card>
         </div>
       </div>
+      {dispensing && (
+        <DispenseDialog prescription={dispensing} onClose={() => setDispensing(null)} onDispensed={handleDispensed} />
+      )}
     </MainLayout>
   );
 }

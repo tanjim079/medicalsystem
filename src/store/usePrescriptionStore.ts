@@ -8,6 +8,33 @@ export interface PrescriptionMedicine {
     days: string;
 }
 
+export interface DispensedItem {
+    line: number;
+    name: string;
+    medicineId: string | null;
+    quantity: number;
+    calculatedQuantity: number | null;
+    stockDeducted: boolean;
+}
+
+export interface DispenseRecord {
+    at: string;
+    by: string | null;
+    byName: string;
+    items: DispensedItem[];
+}
+
+export interface DispensePreviewItem {
+    line: number;
+    name: string;
+    dosage: string;
+    days: string;
+    medicineId: string | null;
+    inventoryName: string | null;
+    stock: number | null;
+    calculatedQuantity: number | null;
+}
+
 export interface Prescription {
     id: string;
     patientId: string;
@@ -20,6 +47,7 @@ export interface Prescription {
     tests: { id: string; name: string }[];
     advice: string;
     status: 'pending' | 'dispensed';
+    dispensed?: DispenseRecord | null;
 }
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -30,7 +58,9 @@ interface PrescriptionState {
     fetchPrescriptions: () => Promise<void>;
     addPrescription: (prescription: Omit<Prescription, 'id' | 'date' | 'status'>) => Promise<Prescription | null>;
     getPrescriptionsByPatient: (patientId: string, alternateId?: string | null) => Prescription[];
-    updatePrescriptionStatus: (id: string, status: 'dispensed') => Promise<boolean>;
+    /** Dispenses and deducts stock. `items` overrides quantities per line. */
+    dispensePrescription: (id: string, items: { line: number; quantity: number }[]) =>
+        Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
 }
 
 export const usePrescriptionStore = create<PrescriptionState>()((set, get) => ({
@@ -86,26 +116,24 @@ export const usePrescriptionStore = create<PrescriptionState>()((set, get) => ({
         });
     },
     
-    updatePrescriptionStatus: async (id, status) => {
+    dispensePrescription: async (id, items) => {
         try {
-            const res = await fetchAuth(`${API_URL}/prescriptions/${id}/status`, {
-                method: 'PUT',
+            const res = await fetchAuth(`${API_URL}/prescriptions/${id}/dispense`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status })
+                body: JSON.stringify({ items })
             });
-            if (res.ok) {
-                const updated = await res.json();
-                set((state) => ({
-                    prescriptions: state.prescriptions.map((p) =>
-                        p.id === id ? updated : p
-                    ),
-                }));
-                return true;
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                return { ok: false, error: body.error || `Could not dispense (error ${res.status}).` };
             }
-            return false;
+            set((state) => ({
+                prescriptions: state.prescriptions.map((p) => (p.id === id ? body.prescription : p)),
+            }));
+            return { ok: true, ...(body.warning ? { warning: body.warning } : {}) };
         } catch (error) {
-            console.error("Error updating prescription status:", error);
-            return false;
+            console.error("Error dispensing prescription:", error);
+            return { ok: false, error: 'Could not reach the server. Please try again.' };
         }
     },
 }));
