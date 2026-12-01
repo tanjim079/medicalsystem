@@ -38,9 +38,15 @@ import {
 
 interface Props {
   onClose: () => void;
+  /** The patient's university ID (roll number or employee ID), shown on the serial slip. */
+  patientUniversityId?: string | null;
 }
 
-export default function BookAppointmentModal({ onClose }: Props) {
+// Internal account IDs (UUIDs) and emails are not meaningful to OPD staff, so never print them as the ID.
+const isDisplayableId = (value?: string | null): value is string =>
+  !!value && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) && !value.includes('@');
+
+export default function BookAppointmentModal({ onClose, patientUniversityId }: Props) {
   const user = useAuthStore((s) => s.user);
   const appointments = useAppointmentStore((s) => s.appointments);
   const addAppointment = useAppointmentStore((s) => s.addAppointment);
@@ -55,6 +61,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
   const [useCustomTime, setUseCustomTime] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
+  const slipPatientId = [confirmedAppointment?.patientUniversityId, patientUniversityId].find(isDisplayableId) ?? null;
   const [copiedToken, setCopiedToken] = useState(false);
 
   const [focusedField, setFocusedField] = useState<string | null>(null);
@@ -244,9 +251,17 @@ export default function BookAppointmentModal({ onClose }: Props) {
                 <span className="text-slate-500 font-medium">Reserved Time Slot</span>
                 <span className="font-bold text-indigo-600">{confirmedAppointment.time}</span>
               </div>
-              <div className="flex justify-between items-center pb-2 border-b border-slate-200/60">
+              <div className="flex justify-between items-center gap-4 pb-2 border-b border-slate-200/60">
                 <span className="text-slate-500 font-medium">Patient</span>
-                <span className="font-bold text-slate-800">{confirmedAppointment.patientName} ({confirmedAppointment.patientId})</span>
+                <span className="font-bold text-slate-800 text-right">{confirmedAppointment.patientName}</span>
+              </div>
+              <div className="flex justify-between items-center gap-4 pb-2 border-b border-slate-200/60">
+                <span className="text-slate-500 font-medium">Patient ID</span>
+                {slipPatientId ? (
+                  <span className="font-bold text-slate-800 font-mono">{slipPatientId}</span>
+                ) : (
+                  <span className="text-slate-400 text-xs text-right">Not on record — show your ID card at the OPD desk</span>
+                )}
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 font-medium">Slot Status</span>
