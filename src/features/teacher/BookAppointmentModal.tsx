@@ -55,13 +55,15 @@ export default function BookAppointmentModal({ onClose }: Props) {
 
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
-  const { fetchUsers, getDoctors } = useUserStore();
-  const doctors = getDoctors();
+  const doctors = useUserStore((s) => s.bookableDoctors);
+  const doctorsLoading = useUserStore((s) => s.bookableDoctorsLoading);
+  const doctorsError = useUserStore((s) => s.bookableDoctorsError);
+  const fetchBookableDoctors = useUserStore((s) => s.fetchBookableDoctors);
   const selectedDoctor = doctors.find((d) => d.id === doctorId);
 
   useEffect(() => {
-    fetchUsers('doctor');
-  }, [fetchUsers]);
+    fetchBookableDoctors();
+  }, [fetchBookableDoctors]);
 
   // 7-day open booking window calculations
   const bookingDays = useMemo(() => getBookingWindow(BOOKING_WINDOW_DAYS), []);
@@ -340,11 +342,15 @@ export default function BookAppointmentModal({ onClose }: Props) {
                   required
                 >
                   <option value="" disabled>
-                    Choose a specialist doctor
+                    {doctorsLoading && doctors.length === 0
+                      ? 'Loading doctors…'
+                      : doctors.length === 0
+                        ? 'No doctors available'
+                        : 'Choose a specialist doctor'}
                   </option>
                   {doctors.map((doc) => (
                     <option key={doc.id} value={doc.id}>
-                      {doc.name}
+                      {doc.designation ? `${doc.name} — ${doc.designation}` : doc.name}
                     </option>
                   ))}
                 </select>
@@ -352,6 +358,18 @@ export default function BookAppointmentModal({ onClose }: Props) {
                   <ChevronDown size={18} />
                 </div>
               </div>
+              {doctorsError ? (
+                <p className="mt-2 ml-1 text-xs text-red-600">
+                  Couldn't load the doctor list.{' '}
+                  <button type="button" onClick={() => fetchBookableDoctors()} className="font-semibold underline underline-offset-2">
+                    Try again
+                  </button>
+                </p>
+              ) : !doctorsLoading && doctors.length === 0 ? (
+                <p className="mt-2 ml-1 text-xs text-slate-500">
+                  No doctors are accepting appointments right now. Please contact the RUET Health Complex reception.
+                </p>
+              ) : null}
             </div>
 
             {/* Consultation Date Selection: 7 Days Open Window */}
