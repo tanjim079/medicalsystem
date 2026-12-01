@@ -18,7 +18,7 @@ import {
   CheckCheck,
 } from 'lucide-react';
 
-export default function AppointmentsList() {
+export default function AppointmentsList({ patientUniversityId }: { patientUniversityId?: string | null } = {}) {
   const user = useAuthStore((s) => s.user);
   const deleteAppointment = useAppointmentStore((s) => s.deleteAppointment);
   const fetchAppointments = useAppointmentStore((s) => s.fetchAppointments);
@@ -297,7 +297,7 @@ export default function AppointmentsList() {
         </div>
       )}
 
-      {isModalOpen && <BookAppointmentModal onClose={() => setIsModalOpen(false)} />}
+      {isModalOpen && <BookAppointmentModal onClose={() => setIsModalOpen(false)} patientUniversityId={patientUniversityId} />}
     </div>
   );
 }

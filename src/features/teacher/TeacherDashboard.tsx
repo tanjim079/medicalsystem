@@ -134,7 +134,7 @@ export default function TeacherDashboard() {
 
         {/* RIGHT COLUMN: Appointments, Medical History, Certificates */}
         <div className="md:col-span-2 space-y-6">
-          <AppointmentsList />
+          <AppointmentsList patientUniversityId={patientData?.universityId !== 'N/A' ? patientData?.universityId : null} />
           <MedicalHistory patientUniversityId={patientData?.universityId !== 'N/A' ? patientData?.universityId : null} />
           <LaboratoryReports patientUniversityId={patientData?.universityId !== 'N/A' ? patientData?.universityId : null} />
           <MedicalCertificates />
