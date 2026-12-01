@@ -1,175 +1,94 @@
 export interface MouDiscountItem {
-  sl: string;
   category: string;
-  description: string;
+  /** What the category covers, as written in the MoU. */
+  covers: string[];
   discountPercentage: number;
-  highlightTests?: string[];
   exceptions?: string;
-  advisedBy: string;
 }
 
 export interface MouPartner {
   id: string;
   name: string;
-  shortName: string;
   branch: string;
-  category: "Diagnostic & Consultation" | "Hospital & Diagnostic Care";
-  mouSigningDate: string;
-  mouSigningTime: string;
-  venue: string;
-  organizedBy: string;
-  brandColor: {
-    primary: string;
-    secondary: string;
-    light: string;
-    badge: string;
-    border: string;
-  };
-  summary: string;
-  locationInfo: {
-    address: string;
-    city: string;
-  };
+  address: string;
+  /** Short label used in the comparison table header. */
+  shortName: string;
+  /** Who may advise the test for the discount to apply. */
+  advisedBy: string;
   discounts: MouDiscountItem[];
-  specialNotes?: string[];
+  notes?: string[];
 }
+
+export const MOU_SIGNED = {
+  date: "24 June 2024",
+  time: "5:00 PM",
+  venue: "RUET Health Complex",
+};
 
 export const mouPartnersData: MouPartner[] = [
   {
     id: "popular-diagnostic-rajshahi",
-    name: "Popular Diagnostic Centre Limited",
+    name: "Popular Diagnostic Centre Ltd.",
     shortName: "Popular Diagnostic",
-    branch: "Rajshahi Branch",
-    category: "Diagnostic & Consultation",
-    mouSigningDate: "24th June, 2024",
-    mouSigningTime: "5:00 PM",
-    venue: "RUET Health Complex, RUET",
-    organizedBy: "RUET Health Complex",
-    brandColor: {
-      primary: "emerald-700",
-      secondary: "emerald-600",
-      light: "emerald-50",
-      badge: "bg-emerald-100 text-emerald-800 border-emerald-200",
-      border: "border-emerald-200",
-    },
-    summary:
-      "A premier diagnostic facility offering comprehensive pathology, radiological imaging, and specialized cardiac & endoscopic investigations with up to 40% discount for the RUET community.",
-    locationInfo: {
-      address: "Lakshmipur More, Greater Road",
-      city: "Rajshahi, Bangladesh",
-    },
+    branch: "Rajshahi branch",
+    address: "Lakshmipur More, Greater Road, Rajshahi",
+    advisedBy: "a RUET doctor or any registered doctor outside RUET",
     discounts: [
       {
-        sl: "01",
-        category: "Pathological Tests",
-        description: "Pathological Test (All routine and specialized pathology investigations).",
+        category: "Pathology",
+        covers: ["All pathological tests"],
         discountPercentage: 40,
-        highlightTests: ["Routine Blood Tests", "Biochemistry", "Hormone Analysis", "Immunology", "Urine & Stool R/M/E"],
-        advisedBy: "Advised by doctor of RUET or Registered doctor outside RUET",
       },
       {
-        sl: "02",
-        category: "Imaging & Radiology Tests",
-        description: "CT Scan, MRI, X-ray, OPG, USG (Ultrasonography), BMD, EEG, ECG etc.",
+        category: "Imaging & radiology",
+        covers: ["CT scan", "MRI", "X-ray", "OPG", "USG", "BMD", "EEG", "ECG"],
         discountPercentage: 25,
-        highlightTests: ["CT Scan", "MRI", "Digital X-Ray", "OPG", "USG (Ultrasonogram)", "BMD", "EEG", "ECG"],
-        advisedBy: "Advised by doctor of RUET or Registered doctor outside RUET",
       },
       {
-        sl: "03",
-        category: "Specialized Diagnostic Procedures",
-        description:
-          "Endoscopy, Colonoscopy, Echo Color Doppler, 2D Echo, ETT & Histopathology Test etc.",
+        category: "Special procedures",
+        covers: ["Endoscopy", "Colonoscopy", "Echo colour Doppler", "2D echo", "ETT", "Histopathology"],
         discountPercentage: 20,
-        highlightTests: ["2D Echocardiogram", "Echo Color Doppler", "ETT", "Endoscopy", "Histopathology", "Colonoscopy"],
-        exceptions: "Excluding Dr. Ariful Hasan (Colonoscopy)",
-        advisedBy: "Advised by doctor of RUET or Registered doctor outside RUET",
+        exceptions: "Colonoscopy done by Dr. Ariful Hasan is not discounted.",
       },
-    ],
-    specialNotes: [
-      "Colonoscopy performed by Dr. Ariful Hasan is excluded from the 20% discount as per mutual terms.",
-      "Valid prescription and RUET identification are mandatory prior to billing.",
     ],
   },
   {
     id: "islami-bank-hospital-rajshahi",
     name: "Islami Bank Hospital",
     shortName: "Islami Bank Hospital",
-    branch: "Rajshahi Branch",
-    category: "Hospital & Diagnostic Care",
-    mouSigningDate: "24th June, 2024",
-    mouSigningTime: "5:00 PM",
-    venue: "RUET Health Complex, RUET",
-    organizedBy: "RUET Health Complex",
-    brandColor: {
-      primary: "teal-700",
-      secondary: "teal-600",
-      light: "teal-50",
-      badge: "bg-teal-100 text-teal-800 border-teal-200",
-      border: "border-teal-200",
-    },
-    summary:
-      "A modern multidisciplinary hospital providing broad diagnostic pathology and imaging discounts across all modalities for RUET students, teachers, officers, and staff.",
-    locationInfo: {
-      address: "Medical Mor, Kazihata",
-      city: "Rajshahi, Bangladesh",
-    },
+    branch: "Rajshahi branch",
+    address: "Medical Mor, Kazihata, Rajshahi",
+    advisedBy: "a RUET doctor or any registered medical practitioner",
     discounts: [
       {
-        sl: "01",
-        category: "Pathological Tests",
-        description: "Pathological Tests: All kinds of clinical pathology, hematology, and serology tests.",
+        category: "Pathology",
+        covers: ["All kinds of pathological tests"],
         discountPercentage: 35,
-        highlightTests: ["Complete Blood Count (CBC)", "Lipid Profile", "Liver & Renal Function", "Blood Sugar & HbA1c", "All Pathological Investigations"],
-        advisedBy: "Advised by doctor of RUET or Registered medical practitioner",
       },
       {
-        sl: "02",
-        category: "Imaging & Radiological Tests",
-        description: "Imaging Tests & Radiological Tests: All kinds of X-ray, Ultrasound, and diagnostic radiology.",
+        category: "Imaging & radiology",
+        covers: ["All kinds of imaging and radiological tests"],
         discountPercentage: 30,
-        highlightTests: ["Digital X-Ray (All Views)", "Ultrasonography (All Organs)", "Radiological Imaging", "Cardiovascular Diagnostics"],
-        advisedBy: "Advised by doctor of RUET or Registered medical practitioner",
       },
-    ],
-    specialNotes: [
-      "Applies to all kinds of routine and advanced pathology and imaging investigations.",
-      "Patients must show RUET Student ID / Employee ID / RUET Health Card at the reception/billing desk.",
     ],
   },
 ];
 
 export const mouGuidelines = {
   eligibility: [
-    "Regular RUET Students with valid Student ID card.",
-    "RUET Teachers, Officers, and Employees with valid RUET Official ID card.",
-    "Dependent family members of RUET personnel as recognized under university medical regulations.",
+    "RUET students",
+    "RUET teachers, officers and staff",
+    "Family members of RUET employees, as covered by the university's medical rules",
   ],
   requiredDocuments: [
-    "Valid RUET Student ID Card or Official Employee Identity Card.",
-    "Official Prescription / Test Requisition signed by a RUET Health Complex Medical Officer OR any BMDC-registered physician.",
-    "Medical booklet / Health Card (if applicable for students).",
+    "RUET student ID or employee ID card",
+    "Prescription or test advice from a RUET doctor or a BMDC-registered doctor",
+    "Medical booklet, for students",
   ],
   stepsToClaim: [
-    {
-      step: 1,
-      title: "Doctor Consultation & Advice",
-      description: "Obtain a formal prescription or test advice from RUET Medical Center doctor or any registered doctor outside RUET.",
-    },
-    {
-      step: 2,
-      title: "Present RUET ID at Registration Desk",
-      description: "Visit the Rajshahi branch of the partner center (Popular Diagnostic or Islami Bank Hospital) and present your RUET ID before invoice generation.",
-    },
-    {
-      step: 3,
-      title: "Receive MoU Discount Invoice",
-      description: "The billing department will verify the credentials and automatically apply the agreed MoU percentage discount (20% – 40%) to your bill.",
-    },
-    {
-      step: 4,
-      title: "Sample Collection & Timely Reports",
-      description: "Undergo your diagnostic investigations and collect printed or online test reports according to the center's schedule.",
-    },
+    "Get the test advised by a RUET Health Complex doctor or any registered doctor.",
+    "Go to the Rajshahi branch of Popular Diagnostic or Islami Bank Hospital with your prescription.",
+    "Show your RUET ID at the billing desk before the bill is made. The discount is applied to the bill.",
+    "Collect your report from the centre as usual.",
   ],
 };
