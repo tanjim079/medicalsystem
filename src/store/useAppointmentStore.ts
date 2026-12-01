@@ -1,7 +1,7 @@
 import { fetchAuth } from '../lib/fetchAuth';
 import { create } from 'zustand';
 import type { Appointment, AppointmentStatus } from '../types/appointment';
-import { areTimesEqual, formatTimeTo12Hour } from '../utils/timeSlots';
+import { areTimesEqual, formatTimeTo12Hour, isTimeInPast } from '../utils/timeSlots';
 import { validateBookingDate, formatLocalDate } from '../utils/dateUtils';
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -107,6 +107,14 @@ export const useAppointmentStore = create<AppointmentState>()((set, get) => ({
       return {
         success: false,
         message: dateValidation.error || 'Invalid appointment date.',
+      };
+    }
+
+    if (isTimeInPast(appointmentData.date, appointmentData.time)) {
+      const displayTime = formatTimeTo12Hour(appointmentData.time) || appointmentData.time;
+      return {
+        success: false,
+        message: `${displayTime} on ${appointmentData.date} has already passed. Please choose a later time slot.`,
       };
     }
 
