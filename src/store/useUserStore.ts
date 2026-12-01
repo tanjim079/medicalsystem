@@ -54,7 +54,19 @@ export interface UserPayload {
   };
 }
 
+/** A doctor patients can book with (public fields only, from GET /api/doctors). */
+export interface BookableDoctor {
+  id: string;
+  name: string;
+  designation: string | null;
+}
+
 interface UserState {
+  bookableDoctors: BookableDoctor[];
+  bookableDoctorsLoading: boolean;
+  bookableDoctorsError: string | null;
+  /** Loads active doctors for appointment booking; callable by any signed-in user. */
+  fetchBookableDoctors: () => Promise<void>;
   users: UserProfile[];
   loading: boolean;
   error: string | null;
@@ -73,6 +85,22 @@ export const useUserStore = create<UserState>()((set, get) => ({
   users: [],
   loading: false,
   error: null,
+  bookableDoctors: [],
+  bookableDoctorsLoading: false,
+  bookableDoctorsError: null,
+
+  fetchBookableDoctors: async () => {
+    set({ bookableDoctorsLoading: true, bookableDoctorsError: null });
+    try {
+      const data = await apiRequest<BookableDoctor[]>('/doctors');
+      set({ bookableDoctors: data || [] });
+    } catch (error) {
+      console.error("Error fetching doctors:", error);
+      set({ bookableDoctorsError: error instanceof Error ? error.message : 'Could not load doctors' });
+    } finally {
+      set({ bookableDoctorsLoading: false });
+    }
+  },
 
   fetchUsers: async (role?: string) => {
     set({ loading: true, error: null });
