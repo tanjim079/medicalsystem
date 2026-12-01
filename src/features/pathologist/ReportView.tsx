@@ -2,7 +2,7 @@ import { useRef, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useLaboratoryStore } from "../../store/useLaboratoryStore";
 import { ArrowLeft, Printer, Download, CheckCircle, Loader2 } from "lucide-react";
-import { downloadElementAsPdf } from "../../lib/pdfDownloader";
+import { downloadLabReportPdf } from "../../lib/labReportPdf";
 
 export default function ReportView() {
   const { id } = useParams();
@@ -38,14 +38,14 @@ export default function ReportView() {
   };
 
   const handleDownload = async () => {
-    if (!printRef.current || isDownloading) return;
+    if (isDownloading) return;
     try {
       setIsDownloading(true);
-      await downloadElementAsPdf({
-        element: printRef.current,
-        filename: `LabReport_${report.patientId}_${report.id}.pdf`,
-        targetWidth: 800,
-      });
+      const safeTest = (report.testName || "Report").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      await downloadLabReportPdf(
+        report,
+        `LabReport_${report.patientId}_${safeTest}_${report.id.substring(0, 8).toUpperCase()}.pdf`
+      );
     } catch (err) {
       console.error("PDF generation failed:", err);
       alert("Failed to generate PDF. Please try again or use the Print button.");
