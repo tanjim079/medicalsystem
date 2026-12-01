@@ -1,4 +1,4 @@
-import { fetchAuth } from '../../lib/fetchAuth';
+import { fetchPatientDemographics } from '../../lib/patientLookup';
 import { useState, useEffect } from "react";
 import MainLayout from "../../layouts/MainLayout";
 import Card from "../../components/ui/Card";
@@ -52,8 +52,7 @@ export default function MedicineDispense() {
     const fetchPatient = async () => {
       setLoadingPatient(true);
       try {
-        const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-        const response = await fetchAuth(`${apiUrl}/patients/${targetPatientId}`);
+        const response = await fetchPatientDemographics(targetPatientId);
         if (response.ok && active) {
           const data = await response.json();
           let calculatedAge = data.age;
