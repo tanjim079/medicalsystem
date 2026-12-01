@@ -1,4 +1,4 @@
-import { fetchAuth } from '../../lib/fetchAuth';
+import { fetchPatientDemographics } from '../../lib/patientLookup';
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import MainLayout from "../../layouts/MainLayout";
@@ -56,6 +56,7 @@ export default function TestBilling() {
 
   const [generatedBill, setGeneratedBill] = useState<Bill | null>(null);
   const [patient, setPatient] = useState<BillingPatient | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
   const addBill = useBillingStore((s) => s.addBill);
@@ -67,12 +68,13 @@ export default function TestBilling() {
     const fetchPatient = async () => {
       if (!patientId || patientId.trim().length < 2) {
         setPatient(null);
+        setLookupError(null);
         return;
       }
       try {
-        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-        const res = await fetchAuth(`${API_URL}/patients/${patientId}`);
+        const res = await fetchPatientDemographics(patientId);
         if (res.ok) {
+          setLookupError(null);
           const data = await res.json();
           setPatient({
             id: data.id,
@@ -83,9 +85,17 @@ export default function TestBilling() {
           });
         } else {
           setPatient(null);
+          const body = await res.json().catch(() => ({}));
+          setLookupError(
+            res.status === 404
+              ? "Patient not found. Check the roll number, employee ID or email."
+              : body.error || `Could not look up the patient (error ${res.status}).`
+          );
         }
       } catch (error) {
         console.error("Failed to fetch patient:", error);
+        setPatient(null);
+        setLookupError("Could not reach the server. Please try again.");
       }
     };
     const timer = setTimeout(fetchPatient, 500);
@@ -259,7 +269,7 @@ export default function TestBilling() {
                   <strong>Contact:</strong> {patient.phone || "N/A"}
                 </div>
               ) : (
-                patientId && <p className="text-red-500 text-sm">Patient not found</p>
+                patientId && lookupError && <p className="text-red-500 text-sm">{lookupError}</p>
               )}
             </div>
           </Card>
