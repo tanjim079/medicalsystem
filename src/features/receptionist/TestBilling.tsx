@@ -20,6 +20,7 @@ interface BillingPatient {
   name: string;
   age?: number | string;
   phone?: string;
+  pricingCategory: "student" | "employee";
 }
 
 export default function TestBilling() {
@@ -34,7 +35,6 @@ export default function TestBilling() {
   }, [fetchTests]);
 
   const [patientId, setPatientId] = useState(prefillData?.patientId || "");
-  const [patientType, setPatientType] = useState<"Student" | "Employee">("Student");
   
   // User-modified test selection (null when unchanged from initial prefill)
   const [userSelectedTests, setUserSelectedTests] = useState<MedicalTest[] | null>(null);
@@ -56,6 +56,8 @@ export default function TestBilling() {
 
   const [generatedBill, setGeneratedBill] = useState<Bill | null>(null);
   const [patient, setPatient] = useState<BillingPatient | null>(null);
+  // Price list comes from the patient's account (student vs teacher/officer/staff), not a manual choice.
+  const patientType: "Student" | "Employee" = patient?.pricingCategory === "employee" ? "Employee" : "Student";
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -82,6 +84,7 @@ export default function TestBilling() {
             phone: data.phone,
             age: data.age,
             universityId: data.roll_number || data.employee_id || patientId,
+            pricingCategory: data.pricing_category === "employee" ? "employee" : "student",
           });
         } else {
           setPatient(null);
@@ -236,37 +239,12 @@ export default function TestBilling() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Patient Type (Pricing)</label>
-                <div className="flex gap-4">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input 
-                      type="radio" 
-                      name="patientType" 
-                      value="Student" 
-                      checked={patientType === "Student"} 
-                      onChange={(e) => setPatientType(e.target.value as "Student" | "Employee")}
-                    />
-                    <span>Student</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input 
-                      type="radio" 
-                      name="patientType" 
-                      value="Employee" 
-                      checked={patientType === "Employee"} 
-                      onChange={(e) => setPatientType(e.target.value as "Student" | "Employee")}
-                    />
-                    <span>Employee</span>
-                  </label>
-                </div>
-              </div>
-
               {patient ? (
                 <div className="bg-green-50 text-green-800 p-3 rounded-lg text-sm">
                   <strong>Name:</strong> {patient.name} <br />
                   <strong>Age:</strong> {patient.age || "N/A"} <br />
-                  <strong>Contact:</strong> {patient.phone || "N/A"}
+                  <strong>Contact:</strong> {patient.phone || "N/A"} <br />
+                  <strong>Rate:</strong> {patientType === "Employee" ? "Employee rate" : "Student rate"}
                 </div>
               ) : (
                 patientId && lookupError && <p className="text-red-500 text-sm">{lookupError}</p>
