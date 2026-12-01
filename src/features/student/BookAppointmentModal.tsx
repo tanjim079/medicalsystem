@@ -24,7 +24,11 @@ import {
   CONSULTATION_TIME_SLOTS,
   formatTimeTo12Hour,
   areTimesEqual,
+  isTimeInPast,
+  hasUpcomingSlots,
+  currentTime24,
 } from '../../utils/timeSlots';
+import { useNow } from '../../utils/useNow';
 import {
   getBookingWindow,
   getBookingWindowBounds,
@@ -93,6 +97,12 @@ export default function BookAppointmentModal({ onClose }: Props) {
     return isSlotBooked(doctorId, date, time);
   }, [doctorId, date, time, isSlotBooked]);
 
+  // Live clock: slots that have already started can't be booked, and the grid updates while open.
+  const now = useNow(30_000);
+  const isCurrentTimePast = !!date && !!time && isTimeInPast(date, time, now);
+  const isSelectedDayOver = !!date && !hasUpcomingSlots(date, now);
+  const todayStr = bookingDays[0]?.dateStr;
+
   const handleCopyToken = (token: string) => {
     if (!token) return;
     navigator.clipboard.writeText(token);
@@ -112,6 +122,13 @@ export default function BookAppointmentModal({ onClose }: Props) {
     const dateValidation = validateBookingDate(date, BOOKING_WINDOW_DAYS);
     if (!dateValidation.isValid) {
       setErrorMessage(dateValidation.error || 'The selected date is blocked.');
+      return;
+    }
+
+    if (isTimeInPast(date, time, new Date())) {
+      setErrorMessage(
+        `${formatTimeTo12Hour(time) || time} has already passed. Please choose a later time slot.`
+      );
       return;
     }
 
@@ -399,13 +416,16 @@ export default function BookAppointmentModal({ onClose }: Props) {
                 <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 sm:gap-2">
                   {bookingDays.map((dayItem) => {
                     const isSelected = date === dayItem.dateStr;
-                    const isClosed = !dayItem.isOpen;
+                    const isDayOver = dayItem.isOpen && dayItem.isToday && !hasUpcomingSlots(dayItem.dateStr, now);
+                    const isClosed = !dayItem.isOpen || isDayOver;
 
                     if (isClosed) {
                       return (
                         <div
                           key={dayItem.dateStr}
-                          title="RUET Health Complex is closed on Fridays (Date Blocked)"
+                          title={isDayOver
+                            ? "Today's consultation hours are over. Please choose another day."
+                            : 'RUET Health Complex is closed on Fridays (Date Blocked)'}
                           className="flex flex-col items-center justify-center py-2 px-1 rounded-xl border border-dashed border-red-200 bg-red-50/40 text-slate-400 select-none cursor-not-allowed text-center transition-all opacity-80"
                         >
                           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -415,7 +435,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
                             {dayItem.dayNumber}
                           </span>
                           <span className="flex items-center gap-0.5 text-[9px] font-bold text-red-600 bg-red-100/80 px-1.5 py-0.5 rounded">
-                            <Lock size={9} /> Closed
+                            <Lock size={9} /> {isDayOver ? 'Ended' : 'Closed'}
                           </span>
                         </div>
                       );
@@ -553,7 +573,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
                 <div className="space-y-2">
                   <div
                     className={`relative flex items-center transition-all duration-300 rounded-2xl bg-slate-50/90 border ${
-                      isCurrentTimeBooked
+                      isCurrentTimeBooked || isCurrentTimePast
                         ? 'border-red-400 bg-red-50/40'
                         : focusedField === 'time'
                         ? 'border-indigo-500 bg-white shadow-[0_0_0_4px_rgba(99,102,241,0.1)]'
@@ -562,7 +582,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
                   >
                     <div
                       className={`absolute left-4 transition-colors duration-300 ${
-                        isCurrentTimeBooked
+                        isCurrentTimeBooked || isCurrentTimePast
                           ? 'text-red-500'
                           : focusedField === 'time'
                           ? 'text-indigo-600'
@@ -574,6 +594,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
                     <input
                       type="time"
                       value={time}
+                      min={date === todayStr ? currentTime24(now) : undefined}
                       onFocus={() => setFocusedField('time')}
                       onBlur={() => setFocusedField(null)}
                       onChange={(e) => {
@@ -584,11 +605,15 @@ export default function BookAppointmentModal({ onClose }: Props) {
                       required
                     />
                   </div>
-                  {isCurrentTimeBooked && (
+                  {isCurrentTimePast ? (
+                    <div className="flex items-center gap-1.5 text-xs text-red-600 font-medium ml-1">
+                      <ClockIcon size={13} /> This time has already passed. Please choose a later time.
+                    </div>
+                  ) : isCurrentTimeBooked ? (
                     <div className="flex items-center gap-1.5 text-xs text-red-600 font-medium ml-1">
                       <Lock size={13} /> This time is already booked for {selectedDoctor?.name}. Please select another time.
                     </div>
-                  )}
+                  ) : null}
                 </div>
               ) : (
                 /* Visual Consultation Slots Grid */
@@ -599,7 +624,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Available
                     </span>
                     <span className="flex items-center gap-1.5 text-slate-500">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-300"></span> Booked / Blocked
+                      <span className="w-2.5 h-2.5 rounded-full bg-slate-300"></span> Booked / Passed
                     </span>
                     <span className="flex items-center gap-1.5 text-indigo-700">
                       <span className="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> Selected
@@ -611,6 +636,13 @@ export default function BookAppointmentModal({ onClose }: Props) {
                     )}
                   </div>
 
+                  {isSelectedDayOver && (
+                    <div className="flex items-start gap-2 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                      <ClockIcon size={14} className="mt-0.5 flex-shrink-0" />
+                      All of today's consultation slots have passed. Please choose another day.
+                    </div>
+                  )}
+
                   {CONSULTATION_TIME_SLOTS.map((shift) => (
                     <div key={shift.title} className="space-y-2">
                       <h4 className="text-xs font-bold text-slate-600 tracking-wide">
@@ -620,6 +652,24 @@ export default function BookAppointmentModal({ onClose }: Props) {
                         {shift.slots.map((slot) => {
                           const booked = isSlotBooked(doctorId, date, slot);
                           const isSelected = areTimesEqual(time, slot);
+                          const passed = isTimeInPast(date, slot, now);
+
+                          if (passed) {
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                disabled
+                                title="This time has already passed"
+                                className="relative flex items-center justify-between px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-100/80 text-slate-400 cursor-not-allowed text-xs font-medium select-none"
+                              >
+                                <span>{slot}</span>
+                                <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-1.5 py-0.5 rounded">
+                                  Passed
+                                </span>
+                              </button>
+                            );
+                          }
 
                           if (booked) {
                             return (
@@ -674,6 +724,11 @@ export default function BookAppointmentModal({ onClose }: Props) {
                       <span className="font-bold text-indigo-700 bg-white px-3 py-1 rounded-lg border border-indigo-200 shadow-sm text-sm">
                         {formatTimeTo12Hour(time) || time}
                       </span>
+                    </div>
+                  )}
+                  {isCurrentTimePast && !useCustomTime && (
+                    <div className="flex items-center gap-1.5 text-xs text-red-600 font-medium">
+                      <ClockIcon size={13} /> Your selected time has just passed. Please pick a later slot.
                     </div>
                   )}
                 </div>
@@ -763,7 +818,7 @@ export default function BookAppointmentModal({ onClose }: Props) {
           <button
             type="submit"
             form="appointment-form"
-            disabled={!doctorId || !date || !time || isCurrentTimeBooked}
+            disabled={!doctorId || !date || !time || isCurrentTimeBooked || isCurrentTimePast}
             className="relative overflow-hidden group py-3 px-8 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-all active:scale-95 shadow-md hover:shadow-lg disabled:shadow-none text-sm"
           >
             <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-blue-600 opacity-0 group-hover:opacity-100 disabled:opacity-0 transition-opacity duration-300"></div>

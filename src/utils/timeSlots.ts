@@ -122,3 +122,26 @@ export function areTimesEqual(timeA: string, timeB: string): boolean {
   if (!timeA || !timeB) return false;
   return normalizeTimeTo24Hour(timeA) === normalizeTimeTo24Hour(timeB);
 }
+
+/**
+ * True when an appointment on `dateStr` (YYYY-MM-DD, local) at `time` has already started.
+ * A slot that begins exactly now counts as passed.
+ */
+export function isTimeInPast(dateStr: string, time: string, now: Date = new Date()): boolean {
+  if (!dateStr || !time) return false;
+  const match = normalizeTimeTo24Hour(time).match(/^(\d{2}):(\d{2})$/);
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!match || !y || !m || !d) return false;
+  const slot = new Date(y, m - 1, d, parseInt(match[1], 10), parseInt(match[2], 10));
+  return slot.getTime() <= now.getTime();
+}
+
+/** True if at least one standard consultation slot on `dateStr` is still in the future. */
+export function hasUpcomingSlots(dateStr: string, now: Date = new Date()): boolean {
+  return CONSULTATION_TIME_SLOTS.some((shift) => shift.slots.some((slot) => !isTimeInPast(dateStr, slot, now)));
+}
+
+/** Current local time as "HH:mm", for the `min` attribute of a time input. */
+export function currentTime24(now: Date = new Date()): string {
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
