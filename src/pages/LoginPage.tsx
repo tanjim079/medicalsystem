@@ -1,5 +1,7 @@
 import { fetchAuth } from '../lib/fetchAuth';
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { getRetryAfterSeconds, formatRetryTime } from "../lib/rateLimit";
+import { useNow } from "../utils/useNow";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
 import { siteSettings } from "../config/siteSettings";
@@ -37,12 +39,21 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  // When the server says "too many attempts", sign-in is paused until this time (ms epoch).
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  // Guards against duplicate submissions (double-click, Enter + click, key repeat).
+  const inFlight = useRef(false);
+  const now = useNow(1000);
+  const secondsLeft = lockedUntil ? Math.ceil((lockedUntil - now.getTime()) / 1000) : 0;
+  const isLocked = secondsLeft > 0;
 
   const handleLogin = async () => {
+    if (inFlight.current || loading || isLocked) return;
     if (!email.trim() || !password.trim()) {
       setError("Please enter both email and password.");
       return;
     }
+    inFlight.current = true;
     setLoading(true);
     setError("");
     try {
@@ -52,8 +63,14 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 429) {
+        const retryAfter = getRetryAfterSeconds(response, data) ?? 60;
+        setLockedUntil(Date.now() + retryAfter * 1000);
+        throw new Error(data.error || "Too many sign-in attempts. Please wait before trying again.");
+      }
       if (!response.ok) throw new Error(data.error || "Login failed");
+      setLockedUntil(null);
       const userData = {
         id: data.user.id,
         name: data.user.user_metadata?.name || "User",
@@ -71,12 +88,13 @@ export default function LoginPage() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleLogin();
+    if (e.key === "Enter" && !e.repeat) handleLogin();
   };
 
 
@@ -277,7 +295,14 @@ export default function LoginPage() {
               <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl text-red-700 text-sm animate-slide-up"
                 style={{ background: "rgba(254,226,226,0.8)", border: "1px solid rgba(252,165,165,0.5)" }}>
                 <AlertCircle size={18} className="flex-shrink-0 mt-0.5 text-red-500" />
-                <span>{error}</span>
+                <span>
+                  {error}
+                  {isLocked && (
+                    <span className="block mt-1 font-semibold" aria-live="polite">
+                      You can try again in {formatRetryTime(secondsLeft)}.
+                    </span>
+                  )}
+                </span>
               </div>
             )}
 
@@ -362,7 +387,7 @@ export default function LoginPage() {
               <div className="animate-fade-in pt-1" style={{ animationDelay: "0.35s" }}>
                 <button
                   onClick={handleLogin}
-                  disabled={loading}
+                  disabled={loading || isLocked}
                   className="w-full relative flex items-center justify-center gap-2.5 text-white font-bold py-3.5 px-6 rounded-2xl transition-all duration-300 overflow-hidden group disabled:opacity-70"
                   style={{
                     background: loading
@@ -386,6 +411,8 @@ export default function LoginPage() {
                       </svg>
                       <span>Signing in...</span>
                     </>
+                  ) : isLocked ? (
+                    <span>Try again in {formatRetryTime(secondsLeft)}</span>
                   ) : (
                     <>
                       <span>Sign In</span>

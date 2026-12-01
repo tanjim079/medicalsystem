@@ -1,4 +1,5 @@
 import { fetchAuth } from "../../../lib/fetchAuth";
+import { getRetryAfterSeconds, formatRetryTime } from "../../../lib/rateLimit";
 
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
@@ -30,7 +31,7 @@ export async function apiRequest<T = unknown>(path: string, init: RequestInit & 
   }
 
   const text = await res.text();
-  let body: { error?: string; message?: string; details?: { field: string; message: string }[] } | null = null;
+  let body: { error?: string; message?: string; details?: { field: string; message: string }[]; retryAfter?: number } | null = null;
   if (text) {
     try {
       body = JSON.parse(text);
@@ -44,6 +45,10 @@ export async function apiRequest<T = unknown>(path: string, init: RequestInit & 
     const message = details?.length
       ? details.map((d) => d.message).join(". ")
       : body?.error || body?.message || `Request failed (${res.status})`;
+    if (res.status === 429) {
+      const retry = getRetryAfterSeconds(res, body);
+      throw new ApiError(retry ? `${message} Try again in ${formatRetryTime(retry)}.` : message, 429);
+    }
     throw new ApiError(message, res.status, details);
   }
   return body as T;
